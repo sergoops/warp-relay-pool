@@ -30,6 +30,11 @@ const ALLOWED_TARGETS = (process.env.RELAY_ALLOWED_TARGETS ?? DEFAULT_ALLOWED_TA
 // configured, so a wildcard/regex entry without RELAY_AUTH_TOKEN fails
 // closed instead of becoming an open proxy.
 const RELAY_AUTH_TOKEN = process.env.RELAY_AUTH_TOKEN || "";
+// SOCKS connect timeout. A node that lost its tunnel keeps listening and
+// blackholes the handshake, so the default is short: a client gets a 502 in
+// seconds instead of waiting out a 30s connect.
+const SOCKS_CONNECT_TIMEOUT_MS =
+  parseInt(process.env.WARP_CONNECT_TIMEOUT_MS || "3000", 10) || 3000;
 
 // Universal-proxy allowlist matcher. Each entry is one of:
 //   exact origin  ("https://opencode.ai")
@@ -292,7 +297,7 @@ function createRelayInstance(index) {
   };
   const proxyUrl = `socks5://${warpHost}:${warpPort}`;
   const dispatcher = new Agent({
-    connect: socks5Connector(warpHost, warpPort, 30_000, transportStats),
+    connect: socks5Connector(warpHost, warpPort, SOCKS_CONNECT_TIMEOUT_MS, transportStats),
     keepAliveTimeout: 60_000,
     keepAliveMaxTimeout: 90_000,
     headersTimeout: 60_000,
@@ -578,7 +583,7 @@ function createRelayInstance(index) {
     }
     // Raw pipe: reuse the SOCKS handshake with a plain (non-TLS) protocol so
     // the socket stays untampered. Port is explicit here (443/80 allowed).
-    const rawConnect = socks5Connector(warpHost, warpPort, 30_000);
+    const rawConnect = socks5Connector(warpHost, warpPort, SOCKS_CONNECT_TIMEOUT_MS);
     rawConnect({ hostname: host, port: portNum, protocol: "http:" }, (err, targetSocket) => {
       if (err) {
         console.error(`[relay #${index}] CONNECT error: ${err?.stack ?? String(err)}`);
