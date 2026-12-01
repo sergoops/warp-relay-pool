@@ -60,7 +60,7 @@ jobs:
 
       - name: Compose generation is deterministic
         run: |
-          sh ./generate-compose.sh 10
+          sh ./generate-compose.sh
           git diff --exit-code docker-compose.yml
 
       - name: Compose file validates

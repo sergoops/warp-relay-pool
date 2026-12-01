@@ -64,7 +64,7 @@ INGRESS_BIND=$(tailscale ip -4) ./generate-compose.sh 5
 docker compose up -d --build # ~50 MiB resident total for 5 relays
 ./get-status.sh              # ports, egress IPs, mesh-VPN client commands
 ```
-`get-status.sh [count]` (default `COUNT` env, else 10) reads live state
+`get-status.sh [count]` (default `COUNT` env, else 5) reads live state
 off the host and prints the port a client actually dials (`2120N` when the
 router is host-published, otherwise the in-network `300N` marked `*`).
 Egress IPs come primarily via the host-side SOCKS probe

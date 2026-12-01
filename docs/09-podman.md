@@ -8,8 +8,8 @@ registration step.
 
 ```bash
 ./setup_podman.sh --check        # host, plan, compose parse — changes nothing
-./setup_podman.sh 10              # 10 self-registering warp-lite nodes + relay
-./setup_podman.sh 10 --systemd    # ... plus systemd --user timers and boot start
+./setup_podman.sh 5               # 5 self-registering warp-lite nodes + relay
+./setup_podman.sh 5 --systemd    # ... plus systemd --user timers and boot start
 ./setup_podman.sh --down          # stop and remove the stack (state stays)
 ./setup_podman.sh --purge         # ... plus volumes, network, state
 ```
@@ -17,7 +17,7 @@ registration step.
 Everyday operations keep the same CLI as the docker path, pointed at podman:
 
 ```bash
-DOCKER_BIN=podman COMPOSE_BIN=podman-compose sh ./get-status.sh 10
+DOCKER_BIN=podman COMPOSE_BIN=podman-compose sh ./get-status.sh 5
 DOCKER_BIN=podman COMPOSE_BIN=podman-compose sh ./register-node.sh 3 --print-registration
 ```
 

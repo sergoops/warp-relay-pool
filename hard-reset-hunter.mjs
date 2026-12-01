@@ -3,7 +3,7 @@ import { promisify } from 'node:util';
 import { randomBytes, createHash } from 'node:crypto';
 
 const execAsync = promisify(execFile);
-const COUNT = parseInt(process.env.COUNT || '10', 10);
+const COUNT = parseInt(process.env.COUNT || '5', 10);
 const DOCKER_BIN = process.env.DOCKER_BIN || 'docker';
 const TARGET_MODEL = process.env.TARGET_MODEL || 'deepseek-v4.1-flash-free';
 const MAX_ATTEMPTS = parseInt(process.env.MAX_ATTEMPTS || '25', 10);

@@ -75,9 +75,9 @@ test("the relay app keeps its own build context (issue #24)", () => {
 
 test("default generation is deterministic and matches the tracked compose file", () => {
  const tracked = fs.readFileSync(path.join(REPO_ROOT, "docker-compose.yml"), "utf8");
- const { code, compose, stderr } = generate(["10"]);
+ const { code, compose, stderr } = generate([]);
  assert.equal(code, 0, stderr);
- assert.equal(compose, tracked, "docker-compose.yml is stale: run `sh ./generate-compose.sh 10` and commit");
+ assert.equal(compose, tracked, "docker-compose.yml is stale: run `sh ./generate-compose.sh` and commit");
 });
 
 test("--node-engine=microwarp emits MASQUE nodes with the same SOCKS contract", () => {

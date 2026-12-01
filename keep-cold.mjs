@@ -116,7 +116,7 @@
  * Environment (unchanged, still honoured):
  *   RELAY_HOST          relay app bridge address      (default 10.244.0.100)
  *   BASE_PORT           first relay port              (default 3000)
- *   COUNT               number of relays              (default 10)
+ *   COUNT               number of relays              (default 5)
  *   PROBE_TARGET        upstream the probes go through (default
  *                       https://opencode.ai — OpenCode Zen inference)
  *   PROBE_CHAT_PATH     chat wire path under PROBE_TARGET (default
@@ -302,7 +302,7 @@ function log(msg) {
 
 const RELAY_HOST = process.env.RELAY_HOST ?? "10.244.0.100";
 const BASE_PORT = envInt("BASE_PORT", 3000, { max: 65535 });
-const COUNT = envInt("COUNT", 10, { min: 1, max: 64 });
+const COUNT = envInt("COUNT", 5, { min: 1, max: 64 });
 const PROBE_TARGET = envUrl("PROBE_TARGET", "https://opencode.ai");
 const PROBE_CHAT_PATH = envPath("PROBE_CHAT_PATH", "/inference/v1/chat/completions");
 const PROBE_RESPONSES_PATH = envPath("PROBE_RESPONSES_PATH", "/inference/v1/responses");

@@ -6,7 +6,7 @@ import { pipeline } from "node:stream/promises";
 import { Agent } from "undici";
 import { createSignalWriter } from "./signal-writer.mjs";
 
-const COUNT = parseInt(process.env.RELAY_COUNT || "10", 10);
+const COUNT = parseInt(process.env.RELAY_COUNT || "5", 10);
 // Per-listener in-flight cap. Streaming responses hold sockets for minutes,
 // and the relay intentionally has no request timeout, so unbounded fan-in is
 // the one way this process can exhaust memory. 0 disables the cap.

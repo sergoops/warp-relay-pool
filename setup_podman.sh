@@ -77,7 +77,7 @@ if [ -f .env ]; then
   done < .env
 fi
 
-COUNT="${COUNT:-10}"
+COUNT="${COUNT:-5}"
 BASE_PORT="${BASE_PORT:-3000}"
 # Rootless-safe default: MASQUE over HTTP/3 in userspace SOCKS mode.
 NODE_ENGINE="${NODE_ENGINE:-warp-lite}"

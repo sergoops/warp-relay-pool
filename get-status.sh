@@ -10,7 +10,7 @@
 # `/freeflow add` lines print ONLY when tunnel containers exist (graceful
 # when absent).
 #
-# Usage: ./get-status.sh [count]     (default COUNT env, else 10)
+# Usage: ./get-status.sh [count]     (default COUNT env, else 5)
 # Missing/stopped containers print "(not ready)" and never abort the table
 # (safe under `set -e` callers too).
 set -u
@@ -25,7 +25,7 @@ cd "$POOL_DIR" || exit 1
 DOCKER_BIN="${DOCKER_BIN:-docker}"
 COMPOSE_BIN="${COMPOSE_BIN:-docker compose}"
 
-COUNT="${1:-${COUNT:-10}}"
+COUNT="${1:-${COUNT:-5}}"
 
 case "$COUNT" in
   ''|*[!0-9]*)

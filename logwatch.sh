@@ -9,7 +9,7 @@
 # Usage: ./logwatch.sh            (every 2 min via warp-logwatch.timer)
 #   POOL_DIR=...      pool checkout (default: directory of this script)
 #   LOG_DIR=...       output dir (default: $POOL_DIR/logs)
-#   COUNT=...         relay count (default 10)
+#   COUNT=...         relay count (default 5)
 #   CONTAINER_PREFIX=...  (default warp-relay-warp-)
 #   APP_CONTAINER=...     (default warp-relay-app)
 #   JOURNAL_UNIT=...      (default warp-keep-cold.service)
@@ -33,7 +33,7 @@ set -eu
 
 POOL_DIR="${POOL_DIR:-$(cd "$(dirname "$0")" && pwd)}"
 LOG_DIR="${LOG_DIR:-$POOL_DIR/logs}"
-COUNT="${COUNT:-10}"
+COUNT="${COUNT:-5}"
 CONTAINER_PREFIX="${CONTAINER_PREFIX:-warp-relay-warp-}"
 APP_CONTAINER="${APP_CONTAINER:-warp-relay-app}"
 TUNNEL_PREFIX="${TUNNEL_PREFIX:-warp-relay-tunnel-}"

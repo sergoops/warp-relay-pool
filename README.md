@@ -67,7 +67,7 @@ path above is unchanged. Requirements, differences and known limits live in
 
 ```bash
 ./setup_podman.sh --check
-./setup_podman.sh 10 --systemd
+./setup_podman.sh 5 --systemd
 ./setup_podman.sh --down
 ```
 

@@ -220,7 +220,7 @@ to a baseline sweep, and the exit status is unaffected.
 | --- | --- | --- |
 | `RELAY_HOST` | `10.244.0.100` | Relay app bridge address probed directly (not via tunnels) |
 | `BASE_PORT` | `3000` | Relay N probed at `BASE_PORT+N` |
-| `COUNT` | `10` | Relays probed |
+| `COUNT` | `5` | Relays probed |
 | `PROBE_TARGET` | `https://opencode.ai` | Upstream the probes go through (defaults to OpenCode Zen inference with official fingerprint) |
 | `PROBE_CHAT_PATH` / `PROBE_RESPONSES_PATH` | `/inference/v1/chat/completions` / `/inference/v1/responses` | Wire paths under `PROBE_TARGET` |
 | `PROBE_MATRIX_MODEL` / `PROBE_MATRIX_OUT` | `deepseek-v4.1-flash-free` / unset | `--probe-matrix` model (chat path only) and optional NDJSON export file |
@@ -231,7 +231,7 @@ to a baseline sweep, and the exit status is unaffected.
 | `PROBE_MODELS` | Dynamically discovered free models | Free tag models auto-probed from OpenCode `/inference/v1/models` |
 | `MIN_CLEAN_RATIO` | `0.5` | Fraction of pool that must be clean for `--sweep` to exit 0 (0 < ratio ≤ 1) |
 | `MIN_CLEAN_COUNT` | `ceil(COUNT × MIN_CLEAN_RATIO)` | Exact override for the clean floor (overrides `MIN_CLEAN_RATIO`) |
-| `GLOBAL_QUOTA_GUARD` | `max(8, COUNT - 1)` (= 9 at `COUNT=10`) | 429-on-this-many-relays = upstream quota, skip rotation (capped at `COUNT`; override via env, see `.env.example`) |
+| `GLOBAL_QUOTA_GUARD` | `max(8, COUNT - 1)` (= 8 at `COUNT=5`) | 429-on-this-many-relays = upstream quota, skip rotation (capped at `COUNT`; override via env, see `.env.example`) |
 | `SPEED_MODEL` / `SLOW_THRESHOLD_MS` / `SLOW_MAX_ROTATIONS` | `nvidia/nemotron-3.5-lightning:free` / `0` / `2` | Speed rotation, disabled by default (`SLOW_MAX_ROTATIONS` is legacy: no per-pass rotation loop remains) |
 | `RELAY_STATE_FILE` | `.keep-cold/state.json` | Per-relay scheduler state (gitignored; corrupt state degrades to a baseline sweep) |
 | `RELAY_COOLDOWN_S` | `600` | Minimum gap between two rotations of the same relay |
