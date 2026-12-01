@@ -44,7 +44,7 @@ fi
 # mirror the generator's loopback binds when no compose file exists.
 SOCKS_BIND="$(sed -n 's/^ *- "\([^":]*\):[0-9][0-9]*:1080"$/\1/p' docker-compose.yml 2>/dev/null | head -n 1)"
 [ -n "$SOCKS_BIND" ] || SOCKS_BIND="127.0.0.1"
-ROUTER_PUBLISHED="$(sed -n 's/^ *- "\([^":]*\):3101-.*$/\1/p' docker-compose.yml 2>/dev/null | head -n 1)"
+ROUTER_PUBLISHED="$(sed -n 's/^ *- "\([^":]*\):3101[-:].*$/\1/p' docker-compose.yml 2>/dev/null | head -n 1)"
 ROUTER_BIND="$ROUTER_PUBLISHED"
 BASE_PORT="$(sed -n 's/^ *- BASE_PORT=\([0-9][0-9]*\)$/\1/p' docker-compose.yml 2>/dev/null | head -n 1)"
 [ -n "$BASE_PORT" ] || BASE_PORT=3000

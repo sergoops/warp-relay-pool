@@ -326,7 +326,7 @@ if [ -z "${WARP_BIND:-}" ] && [ -f docker-compose.yml ]; then
   [ -n "$WARP_BIND" ] && export WARP_BIND
 fi
 if [ -z "${INGRESS_BIND:-}" ] && [ -f docker-compose.yml ]; then
-  INGRESS_BIND="$(sed -n 's/^ *- "\([^":]*\):3101-.*$/\1/p' docker-compose.yml 2>/dev/null | head -n 1)"
+  INGRESS_BIND="$(sed -n 's/^ *- "\([^":]*\):3101[-:].*$/\1/p' docker-compose.yml 2>/dev/null | head -n 1)"
   [ -n "$INGRESS_BIND" ] && export INGRESS_BIND
 fi
 

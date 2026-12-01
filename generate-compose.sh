@@ -153,10 +153,20 @@ case "$SOCKS_BIND$ROUTER_BIND" in
     exit 1
     ;;
 esac
+# A range whose ends are equal is valid Compose but podman refuses it
+# ("the end port of a range must be higher than the start port"), so a
+# single-instance pool publishes 3101:3001.
+if [ "$COUNT" -eq 1 ]; then
+HOST_PORTS="$HOST_LO"
+ROUTER_PORT_LINE="      - \"${ROUTER_BIND}:${HOST_LO}:${CONT_LO}\""
+else
+HOST_PORTS="${HOST_LO}-${HOST_HI}"
+ROUTER_PORT_LINE="      - \"${ROUTER_BIND}:${HOST_LO}-${HOST_HI}:${CONT_LO}-${CONT_HI}\""
+fi
 if [ "$WITH_TUNNELS" = true ]; then
 ROUTER_LINE="relay router not host-published; tunnels reach it in-network at http://10.244.0.100:300N"
 else
-ROUTER_LINE="relay router (mesh-VPN ingress) on ${ROUTER_BIND}:${HOST_LO}-${HOST_HI} (override bind: INGRESS_BIND)"
+ROUTER_LINE="relay router (mesh-VPN ingress) on ${ROUTER_BIND}:${HOST_PORTS} (override bind: INGRESS_BIND)"
 fi
 
 {
@@ -377,7 +387,7 @@ cat <<ENTRY
       default:
         ipv4_address: 10.244.0.100
     ports:
-      - "${ROUTER_BIND}:${HOST_LO}-${HOST_HI}:${CONT_LO}-${CONT_HI}"
+${ROUTER_PORT_LINE}
     depends_on:
 ENTRY
 fi

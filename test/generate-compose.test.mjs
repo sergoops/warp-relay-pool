@@ -130,6 +130,18 @@ test("--no-mem-limits drops both memory keys and is recorded in the header", () 
  assert.match(plain, /^ {4}mem_limit: /m, "default output keeps the limits");
 });
 
+test("a single-instance pool publishes a scalar port instead of a 1-1 range", () => {
+ // podman: "the end port of a range must be higher than the start port".
+ const { compose } = generate(["1"]);
+ const relay = services(compose).get("relay");
+ assert.ok(
+  relay.some((line) => line.trim() === '- "0.0.0.0:3101:3001"'),
+  "COUNT=1 relay must publish one scalar port",
+ );
+ assert.doesNotMatch(compose, /3101-3101/, "a COUNT=1 range breaks podman");
+ assert.match(compose, /on 0\.0\.0\.0:3101 \(override bind/, "header must name the scalar port");
+});
+
 test("an invalid --node-engine or --masque-proxy-mode fails before writing", () => {
  const bad = generate(["2", "--node-engine=bogus"]);
  assert.equal(bad.code, 1);
