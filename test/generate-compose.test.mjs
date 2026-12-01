@@ -93,7 +93,7 @@ test("--node-engine=microwarp emits MASQUE nodes with the same SOCKS contract", 
   assert.match(text, /MASQUE_PROXY_MODE=socks/, `${name} default proxy mode`);
   assert.match(text, new RegExp(`container_name: warp-relay-warp-${name.slice(5)}`), `${name} container name`);
   assert.match(text, /127\.0\.0\.1:108\d\d:1080/, `${name} must publish SOCKS on the same host port contract`);
-  assert.match(text, /masque-config\.json:\/etc\/wireguard\/masque-config\.json:ro/, `${name} device config mount`);
+  assert.match(text, /masque-config\.json:\/etc\/wireguard\/masque-config\.json:ro,z/, `${name} device config mount`);
   assert.doesNotMatch(text, /NET_ADMIN/, `${name}: socks mode needs no privileges`);
  }
  assert.ok(!compose.includes("warp-data-"), "MASQUE nodes use bind-mounted configs, not named volumes");
@@ -108,6 +108,26 @@ test("--masque-proxy-mode=l4-socks grants NET_ADMIN and is recorded in the heade
  assert.match(text, /MASQUE_PROXY_MODE=l4-socks/);
  assert.match(text, /NET_ADMIN/, "l4-socks drives a TUN device and needs NET_ADMIN");
  assert.match(compose, /Regenerate: \.\/generate-compose\.sh 2 --node-engine=microwarp --masque-proxy-mode=l4-socks/);
+});
+
+test("podman interop: pods disabled, bind mounts carry the SELinux :z label", () => {
+ const { compose } = generate(["2"]);
+ assert.match(compose, /^x-podman:\n  in_pod: false$/m, "podman-compose must not wrap services in a pod (static relay IP needs its own netns)");
+ assert.ok(compose.includes("./.keep-cold:/signals:z"), "signal dir must be relabeled for confined containers");
+ assert.ok(!compose.includes("./.keep-cold:/signals\n"), "unlabeled signal mount left behind");
+ const masque = generate(["1", "--node-engine=microwarp"]).compose;
+ assert.ok(masque.includes("masque-config.json:ro,z"), "device config must be relabeled too");
+});
+
+test("--no-mem-limits drops both memory keys and is recorded in the header", () => {
+ for (const args of [["2"], ["2", "--node-engine=microwarp"]]) {
+  const { code, compose, stderr } = generate([...args, "--no-mem-limits"]);
+  assert.equal(code, 0, stderr);
+  assert.doesNotMatch(compose, /^ {4}mem_(limit|reservation):/m, `${args.join(" ")}: memory keys must be gone`);
+  assert.match(compose, /--no-mem-limits   \(COUNT 1\.\.64/, "regenerate hint must carry the flag");
+ }
+ const plain = generate(["2"]).compose;
+ assert.match(plain, /^ {4}mem_limit: /m, "default output keeps the limits");
 });
 
 test("an invalid --node-engine or --masque-proxy-mode fails before writing", () => {

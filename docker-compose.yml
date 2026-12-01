@@ -9,6 +9,12 @@
 # regenerate after editing either.
 # The relay app bind-mounts ./.keep-cold at /signals so its 429 signal file
 # lands in the same directory the host keep-cold reads (LIVE_SIGNALS=1).
+# Podman: rootless podman-compose >= 1.6.0 is supported. x-podman disables
+# pod mode so every service keeps its own netns (the static relay IP needs
+# that); docker compose ignores x-* keys. See docs/09-podman.md.
+x-podman:
+  in_pod: false
+
 networks:
   default:
     ipam:
@@ -283,7 +289,7 @@ services:
       - LIVE_SIGNALS=0
       - LIVE_SIGNAL_FILE=/signals/signals.json
     volumes:
-      - ./.keep-cold:/signals
+      - ./.keep-cold:/signals:z
     networks:
       default:
         ipv4_address: 10.244.0.100
