@@ -411,6 +411,17 @@ install_policy_routes() {
         ip rule del from "$ORIG_IP_V4" table 128 2>/dev/null || true
         ip rule add from "$ORIG_IP_V4" table 128 priority 100 2>/dev/null || \
             warn "IPv4 ip rule add failed (kernel may lack multi-table support)"
+        # Same-subnet peers are on-link. Without their route in table 128 the
+        # replies to them follow the gateway default, and the bridge refuses
+        # to forward those packets back out of its own port, so they vanish.
+        ip -4 route show dev "$ORIG_DEV_V4" scope link 2>/dev/null | \
+            sed 's/ proto kernel//' | \
+            while read -r onlink; do
+                [ -n "$onlink" ] || continue
+                # shellcheck disable=SC2086 # onlink is a route spec from ip(8)
+                ip route replace $onlink dev "$ORIG_DEV_V4" table 128 2>/dev/null || \
+                    warn "IPv4 policy table 128 on-link route failed for ${onlink}"
+            done
         ip route replace table 128 default via "$ORIG_GW_V4" dev "$ORIG_DEV_V4" 2>/dev/null || \
             warn "IPv4 policy table 128 write failed"
     fi
@@ -421,6 +432,14 @@ install_policy_routes() {
         ip -6 rule del from "$ORIG_IP_V6" table 129 2>/dev/null || true
         ip -6 rule add from "$ORIG_IP_V6" table 129 priority 100 2>/dev/null || \
             warn "IPv6 ip rule add failed"
+        ip -6 route show dev "$ORIG_DEV_V6" scope link 2>/dev/null | \
+            sed 's/ proto kernel//' | \
+            while read -r onlink6; do
+                [ -n "$onlink6" ] || continue
+                # shellcheck disable=SC2086 # onlink6 is a route spec from ip(8)
+                ip -6 route replace $onlink6 dev "$ORIG_DEV_V6" table 129 2>/dev/null || \
+                    warn "IPv6 policy table 129 on-link route failed for ${onlink6}"
+            done
         ip -6 route replace table 129 default via "$ORIG_GW_V6" dev "$ORIG_DEV_V6" 2>/dev/null || \
             warn "IPv6 policy table 129 write failed"
     fi
