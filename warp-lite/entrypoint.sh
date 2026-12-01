@@ -22,6 +22,9 @@ TAILSCALE_CIDR_V6="${TAILSCALE_CIDR_V6:-fd7a:115c:a1e0::/48}"
 KEEPALIVE="${KEEPALIVE:-15}"
 ENDPOINT_IP="${ENDPOINT_IP:-}"
 CURL_TIMEOUT="${CURL_TIMEOUT:-15}"
+# Automatic Cloudflare registration: attempts and pause between them.
+WARP_REGISTER_TRIES="${WARP_REGISTER_TRIES:-5}"
+WARP_REGISTER_DELAY="${WARP_REGISTER_DELAY:-5}"
 # Keep egress probe short so it never delays SOCKS readiness.
 TRACE_TIMEOUT="${TRACE_TIMEOUT:-3}"
 TRACE_CONNECT_TIMEOUT="${TRACE_CONNECT_TIMEOUT:-2}"
@@ -128,7 +131,7 @@ register_warp() {
 
     reg_tries=0
     reg_res=""
-    while [ "$reg_tries" -lt 5 ]; do
+    while [ "$reg_tries" -lt "$WARP_REGISTER_TRIES" ]; do
         reg_tries=$((reg_tries + 1))
         reg_res="$(curl -fsSL -m 15 -X POST "https://api.cloudflareclient.com/v0a884/reg" \
             -H "User-Agent: okhttp/3.12.1" \
@@ -137,10 +140,11 @@ register_warp() {
         if [ -n "$reg_res" ] && printf '%s' "$reg_res" | grep -q '"id":'; then
             break
         fi
-        warn "Cloudflare API registration attempt ${reg_tries}/5 failed (likely rate-limited), retrying in 5s..."
-        sleep 5
+        warn "Cloudflare API registration attempt ${reg_tries}/${WARP_REGISTER_TRIES} failed (likely rate-limited), retrying in ${WARP_REGISTER_DELAY}s..."
+        sleep "$WARP_REGISTER_DELAY"
     done
-    [ -n "$reg_res" ] && printf '%s' "$reg_res" | grep -q '"id":' || die "failed to register device with Cloudflare API after 5 attempts"
+    [ -n "$reg_res" ] && printf '%s' "$reg_res" | grep -q '"id":' || \
+        die "failed to register device with Cloudflare API after ${WARP_REGISTER_TRIES} attempts; check egress to api.cloudflareclient.com or raise WARP_REGISTER_TRIES"
 
     account_id="$(printf '%s' "$reg_res" | grep -o '"id":"[^"]*"' | head -n 1 | cut -d'"' -f4)"
     token="$(printf '%s' "$reg_res" | grep -o '"token":"[^"]*"' | head -n 1 | cut -d'"' -f4)"
