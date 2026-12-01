@@ -170,12 +170,6 @@ services:
         ipv4_address: 10.244.0.100
     ports:
       - "0.0.0.0:21201-21205:3001-3005"
-    depends_on:
-      - warp-1
-      - warp-2
-      - warp-3
-      - warp-4
-      - warp-5
 
 volumes:
   warp-data-1:

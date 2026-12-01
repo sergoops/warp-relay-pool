@@ -365,7 +365,6 @@ cat <<ENTRY
     networks:
       default:
         ipv4_address: 10.244.0.100
-    depends_on:
 ENTRY
 else
 cat <<ENTRY
@@ -392,16 +391,12 @@ cat <<ENTRY
         ipv4_address: 10.244.0.100
     ports:
 ${ROUTER_PORT_LINE}
-    depends_on:
 ENTRY
 fi
 
-i=1
-while [ "$i" -le "$COUNT" ]; do
-echo "      - warp-${i}"
-i=$((i + 1))
-done
-
+# No `depends_on: - warp-N` on the relay: it retries every node on its own, and
+# podman-compose turns depends_on into `--requires`, which then blocks
+# `podman restart warp-relay-app` while any node crash-loops.
 printf '\n'
 
 if [ "$WITH_TUNNELS" = true ]; then

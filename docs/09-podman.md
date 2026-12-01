@@ -118,11 +118,12 @@ Check them with `systemctl --user list-timers 'warp-*'` and
 
 ## Known limits
 
-- **`depends_on` becomes `--requires`.** While a node crash-loops, podman
-  refuses to restart the relay: `Error: some dependencies of container
-  "warp-relay-app" are not started: <warp-1>: container state improper`.
-  Fix the node (usually `./register-node.sh N`) and run
-  `podman-compose up -d` again.
+- **The relay does not depend on the nodes.** The generated compose file has
+  no `depends_on`: podman-compose would turn it into `--requires`, and podman
+  then refuses to restart `warp-relay-app` while any node crash-loops
+  (`Error: some dependencies of container … are not started: <warp-1>:
+  container state improper`). Start order does not matter — the relay retries
+  every node on its own.
 - **Nodes need their device config first (microwarp only).** With
   `--node-engine=microwarp` a fresh stack has containers up and `warp=off`
   until `./register-node.sh N` succeeds; the readiness wait says so.
