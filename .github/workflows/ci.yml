@@ -43,7 +43,8 @@ jobs:
       - name: Shell syntax check (dash via sh, plus bash for the test suite)
         run: |
           for f in generate-compose.sh setup.sh get-status.sh logwatch.sh \
-                   logwatch.test.sh warp-lite/entrypoint.sh; do
+                   logwatch.test.sh setup_podman.sh warp-lite/entrypoint.sh \
+                   healthcheck.sh test/setup-podman.test.sh; do
             echo "sh -n $f"
             sh -n "$f"
           done
@@ -53,8 +54,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y shellcheck
-          shellcheck -S error generate-compose.sh setup.sh get-status.sh \
-            logwatch.sh logwatch.test.sh warp-lite/entrypoint.sh
+          shellcheck -S error generate-compose.sh setup.sh setup_podman.sh \
+            get-status.sh logwatch.sh logwatch.test.sh warp-lite/entrypoint.sh \
+            healthcheck.sh test/setup-podman.test.sh
 
       - name: Compose generation is deterministic
         run: |
@@ -78,6 +80,9 @@ jobs:
 
       - name: Logwatch test suite
         run: bash logwatch.test.sh
+
+      - name: setup_podman.sh edge cases (hermetic, shims)
+        run: sh test/setup-podman.test.sh
 
       - name: Relay + keep-cold tests
         run: node --test test/*.test.mjs
