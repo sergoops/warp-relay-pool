@@ -92,7 +92,7 @@ test("--node-engine=microwarp emits MASQUE nodes with the same SOCKS contract", 
   assert.match(text, /TUNNEL_PROTOCOL=masque/, `${name} protocol`);
   assert.match(text, /MASQUE_PROXY_MODE=socks/, `${name} default proxy mode`);
   assert.match(text, new RegExp(`container_name: warp-relay-warp-${name.slice(5)}`), `${name} container name`);
-  assert.match(text, /127\.0\.0\.1:108\d\d:1080/, `${name} must publish SOCKS on the same host port contract`);
+  assert.match(text, /127\.0\.0\.1:2108\d:1080/, `${name} must publish SOCKS on the same host port contract`);
   assert.match(text, /masque-config\.json:\/etc\/wireguard\/masque-config\.json:ro,z/, `${name} device config mount`);
   assert.doesNotMatch(text, /NET_ADMIN/, `${name}: socks mode needs no privileges`);
  }
@@ -135,11 +135,11 @@ test("a single-instance pool publishes a scalar port instead of a 1-1 range", ()
  const { compose } = generate(["1"]);
  const relay = services(compose).get("relay");
  assert.ok(
-  relay.some((line) => line.trim() === '- "0.0.0.0:3101:3001"'),
+  relay.some((line) => line.trim() === '- "0.0.0.0:21201:3001"'),
   "COUNT=1 relay must publish one scalar port",
  );
- assert.doesNotMatch(compose, /3101-3101/, "a COUNT=1 range breaks podman");
- assert.match(compose, /on 0\.0\.0\.0:3101 \(override bind/, "header must name the scalar port");
+ assert.doesNotMatch(compose, /21201-21201/, "a COUNT=1 range breaks podman");
+ assert.match(compose, /on 0\.0\.0\.0:21201 \(override bind/, "header must name the scalar port");
 });
 
 test("an invalid --node-engine or --masque-proxy-mode fails before writing", () => {

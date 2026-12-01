@@ -21,12 +21,12 @@ Each listener forwards through its own MicroWARP client's SOCKS proxy
 (`warp-N:1080`, ~1.8 MiB RAM each) and is reachable two ways:
 
 1. **TryCloudflare Quick Tunnels (`--with-tunnels`):** Each relay is exposed as a public HTTPS URL (`https://<hash>.trycloudflare.com`). Zero configuration required—no Cloudflare account, domain, or client-side VPN needed.
-2. **Mesh-VPN Direct (Tailscale):** Static private URLs (`http://<tailscale-ip>:310N`) published directly over an encrypted WireGuard mesh network.
+2. **Mesh-VPN Direct (Tailscale):** Static private URLs (`http://<tailscale-ip>:2120N`) published directly over an encrypted WireGuard mesh network.
 
 ```
 [any HTTP client via universal mode] ──┐
                                        ├──► https://<hash>.trycloudflare.com (TryCloudflare, public HTTPS)
-[OMP/Pi via pi-freeflow] ──────────────┘ └─► http://<tailscale-ip>:310N      (Mesh-VPN, static private)
+[OMP/Pi via pi-freeflow] ──────────────┘ └─► http://<tailscale-ip>:2120N      (Mesh-VPN, static private)
       ──► [relay :300N] ──► [MicroWARP SOCKS :1080] ──► [upstream API, egress <EGRESS-IP>]
 ```
 
@@ -78,7 +78,7 @@ Running `./generate-compose.sh N --with-tunnels` pairs each relay port (`300N`) 
 
 ### 2. Mesh-VPN Direct (Tailscale)
 
-The `relay` service publishes `${INGRESS_BIND}:3101-<3100+N>` → container `3001-<3000+N>`, so `http://<tailscale-ip>:310N` reaches relay `:300N` over your private encrypted Tailscale network. `INGRESS_BIND` defaults to `127.0.0.1`; the wizard (`setup.sh`) sets it to the VPS Tailscale IP for mesh installs, and manual installs pass it explicitly (`INGRESS_BIND=<tailscale-ip> ./generate-compose.sh N`).
+The `relay` service publishes `${INGRESS_BIND}:21201-<21200+N>` → container `3001-<3000+N>`, so `http://<tailscale-ip>:2120N` reaches relay `:300N` over your private encrypted Tailscale network. `INGRESS_BIND` defaults to `127.0.0.1`; the wizard (`setup.sh`) sets it to the VPS Tailscale IP for mesh installs, and manual installs pass it explicitly (`INGRESS_BIND=<tailscale-ip> ./generate-compose.sh N`).
 - **Static:** URLs never change across container recreations, host reboots, or updates.
 - **Private:** No traffic passes over public tunnel endpoints.
 ## Why one port per relay (not a single load balancer)

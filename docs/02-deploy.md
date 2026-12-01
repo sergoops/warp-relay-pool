@@ -65,10 +65,10 @@ docker compose up -d --build # ~50 MiB resident total for 5 relays
 ./get-status.sh              # ports, egress IPs, mesh-VPN client commands
 ```
 `get-status.sh [count]` (default `COUNT` env, else 10) reads live state
-off the host and prints the port a client actually dials (`310N` when the
+off the host and prints the port a client actually dials (`2120N` when the
 router is host-published, otherwise the in-network `300N` marked `*`).
 Egress IPs come primarily via the host-side SOCKS probe
-(`curl -x socks5h://127.0.0.1:<10800+N>` against that relay's WARP
+(`curl -x socks5h://127.0.0.1:<21080+N>` against that relay's WARP
 egress, with a `docker exec warp-relay-warp-N curl …/cdn-cgi/trace`
 fallback), tunnel URLs from `docker logs warp-relay-tunnel-N`. Its
 output is host-only — never commit it.
@@ -94,7 +94,7 @@ pool needs >500 MiB, so do not pick it on a 512 MB VPS.
 
 Topology is fixed by the generator: bridge `10.244.0.0/16`, relay app at
 `10.244.0.100`, `tunnel-N → http://10.244.0.100:300N` (tunnels mode only),
-`warp-N` on `:1080` (raw proxy on host `<10800+N>`; loopback by default).
+`warp-N` on `:1080` (raw proxy on host `<21080+N>`; loopback by default).
 Host binds default to loopback; override with `WARP_BIND=<addr>` (SOCKS
 family) and `INGRESS_BIND=<addr>` (relay router, mesh mode only — tunnels
 mode does not host-publish the router at all). The wizard sets

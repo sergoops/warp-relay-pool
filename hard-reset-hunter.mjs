@@ -62,7 +62,7 @@ async function probeRelay(index) {
 }
 
 async function getTrace(index) {
-  const socksPort = 10800 + index;
+  const socksPort = 21080 + index;
   try {
     const { stdout } = await execAsync('curl', [
       '-s', '-m', '3',

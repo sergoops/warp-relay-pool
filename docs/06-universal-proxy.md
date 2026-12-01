@@ -48,7 +48,7 @@ refused with `502`) apply unchanged in every mode.
 Standard closed-mode headers (works in both modes for exact origins):
 
 ```sh
-curl -s -N http://<tailscale-ip>:3101/v1/models \
+curl -s -N http://<tailscale-ip>:21201/v1/models \
   -H "x-relay-target: https://opencode.ai" \
   -H "x-relay-path: /zen/v1/models"
 ```
@@ -57,7 +57,7 @@ Standard forward-proxy form — absolute URI, no `x-relay-target` needed.
 The relay derives target + path from `req.url`:
 
 ```sh
-curl -s -N -x http://<tailscale-ip>:3101 http://example.com/v1/models \
+curl -s -N -x http://<tailscale-ip>:21201 http://example.com/v1/models \
   --proxy-header "x-relay-auth: <token>"
 ```
 
@@ -68,7 +68,7 @@ pipe over the SOCKS-connected socket — no interception, no re-encryption —
 released when the connection closes:
 
 ```sh
-curl -s -N -x http://<tailscale-ip>:3101 https://example.com/v1/models \
+curl -s -N -x http://<tailscale-ip>:21201 https://example.com/v1/models \
   --proxy-header "x-relay-auth: <token>"
 ```
 
@@ -81,8 +81,8 @@ Universal mode widens what the relay *can* reach, so narrow who can reach
 the relay:
 
 - Keep `WARP_BIND` / `INGRESS_BIND` on loopback, or bind `INGRESS_BIND`
-  to the Tailscale IP (mesh-VPN clients only). Never publish `3100+N` or
-  `10800+N` to the open internet.
+  to the Tailscale IP (mesh-VPN clients only). Never publish `21200+N` or
+  `21080+N` to the open internet.
 - In tunnels mode the router is not host-published; each tunnel URL is a
   public capability — treat tunnel URLs as secrets once a wildcard entry
   exists, and rotate the token by regenerating (`RELAY_AUTH_TOKEN=<new>

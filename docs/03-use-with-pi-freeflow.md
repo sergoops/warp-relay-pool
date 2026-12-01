@@ -52,8 +52,8 @@ If you deployed in mesh mode on a tailnet (`INGRESS_BIND=<tailscale-ip>
 ./generate-compose.sh N`), `./get-status.sh` prints Mesh-VPN commands:
 
 ```text
-/freeflow add http://<tailscale-ip>:3101 relay-1
-/freeflow add http://<tailscale-ip>:3102 relay-2
+/freeflow add http://<tailscale-ip>:21201 relay-1
+/freeflow add http://<tailscale-ip>:21202 relay-2
 ...
 ```
 
@@ -88,7 +88,7 @@ each keeping its own WARP egress.
 `EGRESS IP`, `TUNNEL URL`) plus the paste-ready `/freeflow add` lines and
 the verify/mode next steps above. In tunnels mode the router publishes no
 host port, so `PORT` shows the in-network `:300N` marked `*`; in mesh mode
-it shows the dialable `:310N`. A `note: relays share egress IP(s)` line is
+it shows the dialable `:2120N`. A `note: relays share egress IP(s)` line is
 expected on IPv4 (Cloudflare WARP CGNAT) — per-relay isolation is per-IPv6
 address.
 
@@ -102,7 +102,7 @@ curl -s http://10.244.0.100:3001/          # Relay #1 OK + cdn-cgi/trace body
 Via the mesh address (same path the client uses):
 
 ```bash
-curl -s http://<tailscale-ip>:3101/
+curl -s http://<tailscale-ip>:21201/
 ```
 
 Via the public URL, tunnels mode only (full path — edge, tunnel, relay,

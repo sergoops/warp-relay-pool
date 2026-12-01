@@ -22,7 +22,7 @@ the same host succeeds.
 | Resident memory | ~1.8 MiB/node | 5-7 MiB/node (measured `docker stats`) |
 
 Unchanged: container names (`warp-relay-warp-N`), the in-network SOCKS
-contract (`warp-N:1080`), host ports (`10800+N`), the relay app, the tunnels,
+contract (`warp-N:1080`), host ports (`21080+N`), the relay app, the tunnels,
 and the whole relay allowlist/auth surface. Nothing in `server.mjs` knows
 which engine is behind a relay.
 

@@ -2,7 +2,7 @@
 
 **Mesh-VPN URLs never change.** In default (pure) mode there are no tunnel
 containers, so container restarts, daemon reboots, and relay rebuilds keep
-every `http://<tailscale-ip>:310N` line working. If a mesh-VPN URL stops
+every `http://<tailscale-ip>:2120N` line working. If a mesh-VPN URL stops
 working, the fault is ingress-side (relay app down, host offline, tailnet
 split) — check `docker logs warp-relay-app` and host reachability, not
 egress rotation.
@@ -59,8 +59,8 @@ tunnel). One relay red = its `warp-N`; all red = relay app or host
 network. `warpReady` in `keep-cold.mjs` gates rotation on Connected +
 real egress for exactly this reason.
 
-**Host port already in use.** If `docker compose up` fails binding `310N`
-or `10800+N` (a local service already claims it — `:3102` or `:10802`
+**Host port already in use.** If `docker compose up` fails binding `2120N`
+or `21080+N` (a local service already claims it — `:21202` or `:21082`
 collisions are the classic case), pick a free range and edit the `ports:` lines in
 `docker-compose.yml` (or the generator), then `up` again. Client lines use
 whatever host ports you publish.

@@ -56,6 +56,21 @@ Or run non-interactively with auto-detected sizing recommendations:
    at least half the relays are clean (10 of 20). No time cap on rotation — just attempt-bounded.
 6. **Client Commands:** Prints ready-to-paste `/freeflow add` commands directly into your terminal.
 
+### Podman (rootless, no sudo)
+
+The same pool runs under rootless podman with no package installs and no root:
+`./setup_podman.sh` checks the host, pulls the MASQUE engine, keeps the static
+relay address and user bridge, and can install `systemd --user` timers. The
+docker path above is unchanged. Requirements, differences and the measured
+limits (the `warp-lite` engine is unusable there) live in
+[docs/09-podman.md](docs/09-podman.md).
+
+```bash
+./setup_podman.sh --check
+./setup_podman.sh 10 --systemd
+./setup_podman.sh --down
+```
+
 ---
 
 ## Sizing: Why 5 Relays is the Sweet Spot
@@ -109,7 +124,7 @@ Applies to both tracks; full model and reporting in [SECURITY.md](SECURITY.md):
   need it, health check exempt). A wildcard entry with no
   `RELAY_AUTH_TOKEN` configured is an open proxy for anyone who can reach
   the listener.
-- **Bind guidance:** keep `3100+N` on loopback or the Tailscale IP; never
+- **Bind guidance:** keep `21200+N` on loopback or the Tailscale IP; never
   publish relay ports to the open internet. `x-relay-auth` is stripped and
   never forwarded.
 - **Tunnel-URL-as-capability:** anyone holding a relay URL can make
@@ -149,7 +164,7 @@ docker compose up -d --build
 ### Option B: Tailscale Mesh-VPN Direct
 ```bash
 # The router defaults to 127.0.0.1; bind it to the tailnet address so the
-# documented http://<tailscale-ip>:310N URLs are actually reachable.
+# documented http://<tailscale-ip>:2120N URLs are actually reachable.
 INGRESS_BIND=$(tailscale ip -4) ./generate-compose.sh 5
 docker compose up -d --build
 ./get-status.sh

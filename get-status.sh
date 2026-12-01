@@ -2,7 +2,7 @@
 # Print each relay's port, live egress IP, and tunnel URL (when tunnels
 # exist), then the ready-to-paste client commands.
 #
-# Mesh direct ingress: host port 310N forwards to the relay app's container
+# Mesh direct ingress: host port 2120N forwards to the relay app's container
 # port 300N. The client lines use the router's actual host bind, parsed from
 # the generated docker-compose.yml (the wizard sets INGRESS_BIND to the VPS
 # Tailscale IP for mesh installs; the safe default bind is 127.0.0.1, which
@@ -44,7 +44,7 @@ fi
 # mirror the generator's loopback binds when no compose file exists.
 SOCKS_BIND="$(sed -n 's/^ *- "\([^":]*\):[0-9][0-9]*:1080"$/\1/p' docker-compose.yml 2>/dev/null | head -n 1)"
 [ -n "$SOCKS_BIND" ] || SOCKS_BIND="127.0.0.1"
-ROUTER_PUBLISHED="$(sed -n 's/^ *- "\([^":]*\):3101[-:].*$/\1/p' docker-compose.yml 2>/dev/null | head -n 1)"
+ROUTER_PUBLISHED="$(sed -n 's/^ *- "\([^":]*\):21201[-:].*$/\1/p' docker-compose.yml 2>/dev/null | head -n 1)"
 ROUTER_BIND="$ROUTER_PUBLISHED"
 BASE_PORT="$(sed -n 's/^ *- BASE_PORT=\([0-9][0-9]*\)$/\1/p' docker-compose.yml 2>/dev/null | head -n 1)"
 [ -n "$BASE_PORT" ] || BASE_PORT=3000
@@ -57,7 +57,7 @@ tunnel_url() {
 
 egress_ip() {
   # 1. Fast host-side SOCKS5 probe (works for warp-lite and standard containers)
-  socks_port=$((10800 + $1))
+  socks_port=$((21080 + $1))
   ip="$(curl -s -m 4 -x "socks5h://${SOCKS_BIND}:${socks_port}" https://cloudflare.com/cdn-cgi/trace 2>/dev/null | sed -n 's/^ip=//p')"
   if [ -n "$ip" ]; then
     printf '%s' "$ip"
@@ -97,10 +97,10 @@ SEEN_IPS=""
 DUP_IPS=""
 i=1
 while [ "$i" -le "$COUNT" ]; do
-  # The table must show what a client dials: the host-published 310N port in
+  # The table must show what a client dials: the host-published 2120N port in
   # mesh mode, or the in-network BASE_PORT+N when nothing is published.
   if [ -n "$ROUTER_PUBLISHED" ]; then
-    PORT="$((3100 + i))"
+    PORT="$((21200 + i))"
     PORT_LABEL=":${PORT}"
   else
     PORT="$((BASE_PORT + i))"
@@ -232,7 +232,7 @@ if [ "$FOUND_TUNNELS" -eq 0 ]; then
     echo "=== Mesh-VPN direct commands (router bound on all interfaces) ==="
     i=1
     while [ "$i" -le "$COUNT" ]; do
-      TS_PORT=$((3100 + i))
+      TS_PORT=$((21200 + i))
       echo "/freeflow add http://${TS_IP}:${TS_PORT} relay-${i}"
       i=$((i + 1))
     done
@@ -241,7 +241,7 @@ if [ "$FOUND_TUNNELS" -eq 0 ]; then
     echo "=== Mesh-VPN direct commands (Tailscale private) ==="
     i=1
     while [ "$i" -le "$COUNT" ]; do
-      TS_PORT=$((3100 + i))
+      TS_PORT=$((21200 + i))
       echo "/freeflow add http://${ROUTER_BIND}:${TS_PORT} relay-${i}"
       i=$((i + 1))
     done
