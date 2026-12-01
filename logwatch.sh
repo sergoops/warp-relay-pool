@@ -17,6 +17,9 @@
 #   KEEP_ROTATED=...  rotated files to keep (default 5)
 #   FIRST_SINCE_DOCKER=...  (default 24h; used only with no cursor yet)
 #   FIRST_SINCE_JOURNAL=... (default "24 hours ago"; same)
+#   DOCKER_BIN=...    container CLI (default docker; podman for setup_podman.sh)
+#   JOURNAL_FLAG=...  journalctl selector flag (default -u; --user-unit when
+#                     keep-cold runs as a systemd --user unit under podman)
 #
 # State (all inside $LOG_DIR, survives restarts):
 #   .cursor  epoch seconds of the last scrape start (next --since)
@@ -39,6 +42,8 @@ MAX_BYTES="${MAX_BYTES:-10485760}"
 KEEP_ROTATED="${KEEP_ROTATED:-5}"
 FIRST_SINCE_DOCKER="${FIRST_SINCE_DOCKER:-24h}"
 FIRST_SINCE_JOURNAL="${FIRST_SINCE_JOURNAL:-24 hours ago}"
+DOCKER_BIN="${DOCKER_BIN:-docker}"
+JOURNAL_FLAG="${JOURNAL_FLAG:--u}"
 
 ERRLOG="$LOG_DIR/errors.log"
 CURSOR="$LOG_DIR/.cursor"
@@ -438,7 +443,7 @@ fi
 
 scrape_docker() {
   # Matched raw lines for container $1 go to stdout (never fails).
-  docker logs --timestamps --since "$D_SINCE" "$1" 2>&1 \
+  "$DOCKER_BIN" logs --timestamps --since "$D_SINCE" "$1" 2>&1 \
     | grep -a -i -E "$MATCH_RE" || true
 }
 
@@ -457,7 +462,7 @@ process_source "$APP_CONTAINER" "$out" docker
 # Tunnels are optional (mesh installs have none) and their death silently
 # breaks every configured client URL, so watch the ones that exist. One
 # `docker ps` beats COUNT inspect calls on every scrape.
-RUNNING_CONTAINERS="$(docker ps --format '{{.Names}}' 2>/dev/null || true)"
+RUNNING_CONTAINERS="$("$DOCKER_BIN" ps --format '{{.Names}}' 2>/dev/null || true)"
 for name in $RUNNING_CONTAINERS; do
   case "$name" in
     "${TUNNEL_PREFIX}"[0-9]*) ;;
@@ -469,7 +474,7 @@ for name in $RUNNING_CONTAINERS; do
 done
 
 out="$TMPDIR_WORK/journal"
-  journalctl -u "$JOURNAL_UNIT" --since "$J_SINCE" --no-pager 2>&1 \
+  journalctl "$JOURNAL_FLAG" "$JOURNAL_UNIT" --since "$J_SINCE" --no-pager 2>&1 \
     | grep -a -i -E "$MATCH_RE" > "$out" || true
 process_source "$JOURNAL_UNIT" "$out" journal
 

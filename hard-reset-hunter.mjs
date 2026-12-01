@@ -4,6 +4,7 @@ import { randomBytes, createHash } from 'node:crypto';
 
 const execAsync = promisify(execFile);
 const COUNT = parseInt(process.env.COUNT || '10', 10);
+const DOCKER_BIN = process.env.DOCKER_BIN || 'docker';
 const TARGET_MODEL = process.env.TARGET_MODEL || 'deepseek-v4.1-flash-free';
 const MAX_ATTEMPTS = parseInt(process.env.MAX_ATTEMPTS || '25', 10);
 
@@ -81,8 +82,8 @@ async function getTrace(index) {
 
 async function hardResetRelay(index) {
   const cname = `warp-relay-warp-${index}`;
-  await execAsync('docker', ['exec', cname, 'rm', '-f', '/etc/wireguard/wg0.conf']);
-  await execAsync('docker', ['restart', cname]);
+  await execAsync(DOCKER_BIN, ['exec', cname, 'rm', '-f', '/etc/wireguard/wg0.conf']);
+  await execAsync(DOCKER_BIN, ['restart', cname]);
 
   for (let i = 0; i < 20; i++) {
     await new Promise((r) => setTimeout(r, 600));

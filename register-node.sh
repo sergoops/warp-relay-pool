@@ -29,6 +29,16 @@ set -eu
 IMAGE="${MICROWARP_IMAGE:-ghcr.io/ccbkkb/microwarp:latest}"
 CURL_IMAGE="${CURL_IMAGE:-curlimages/curl:latest}"
 TRACE_URL="https://www.cloudflare.com/cdn-cgi/trace"
+# Engine knobs: `DOCKER_BIN=podman COMPOSE_BIN=podman-compose` for rootless
+# podman (setup_podman.sh). Defaults keep the docker path unchanged.
+DOCKER_BIN="${DOCKER_BIN:-docker}"
+COMPOSE_BIN="${COMPOSE_BIN:-docker compose}"
+# Rootless podman on an SELinux-enforcing host needs the bind mount
+# relabelled; docker ignores the suffix, but only podman needs it.
+case "${DOCKER_BIN##*/}" in
+  podman) VOL_LABEL=":z" ;;
+  *) VOL_LABEL="" ;;
+esac
 
 usage() {
   cat >&2 <<'USAGE'
@@ -102,24 +112,25 @@ wait_healthy() {
   i=0
   st=missing
   while [ "$i" -lt 90 ]; do
-    st="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}unknown{{end}}' "$CONTAINER" 2>/dev/null || echo missing)"
+    st="$("$DOCKER_BIN" inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}unknown{{end}}' "$CONTAINER" 2>/dev/null || echo missing)"
     [ "$st" = healthy ] && return 0
     sleep 2
     i=$((i + 2))
   done
   echo "error: $CONTAINER not healthy after ${i}s (status: $st)" >&2
-  echo "see: docker logs $CONTAINER" >&2
+  echo "see: $DOCKER_BIN logs $CONTAINER" >&2
   return 1
 }
 
 probe_egress() {
-  docker run --rm --network "$NETWORK" "$CURL_IMAGE" -s --max-time 20 \
+  "$DOCKER_BIN" run --rm --network "$NETWORK" "$CURL_IMAGE" -s --max-time 20 \
     -x "socks5h://$CONTAINER:1080" "$TRACE_URL" 2>/dev/null || true
 }
 
 activate() {
   echo "[2/4] recreating $CONTAINER"
-  ( cd "$POOL_DIR" && docker compose up -d --force-recreate "warp-$N" )
+  # shellcheck disable=SC2086 # COMPOSE_BIN is a command plus its subcommand
+  ( cd "$POOL_DIR" && $COMPOSE_BIN up -d --force-recreate "warp-$N" )
   echo "[3/4] waiting for $CONTAINER health"
   wait_healthy
   echo "[4/4] probing egress through $CONTAINER:1080"
@@ -141,12 +152,12 @@ register_here() {
   if [ -n "$BOOTSTRAP" ]; then
     bs="$BOOTSTRAP"
   else
-    nodes="$(docker ps --filter 'name=warp-relay-warp-' --format '{{.Names}}' 2>/dev/null \
+    nodes="$("$DOCKER_BIN" ps --filter 'name=warp-relay-warp-' --format '{{.Names}}' 2>/dev/null \
       | sed -n 's/^warp-relay-warp-\([0-9][0-9]*\)$/\1/p' | sort -n)"
     for m in $nodes; do
       [ "$m" = "$N" ] && continue
       url="socks5://warp-relay-warp-$m:1080"
-      out="$(docker run --rm --network "$NETWORK" "$CURL_IMAGE" -s --max-time 8 \
+      out="$("$DOCKER_BIN" run --rm --network "$NETWORK" "$CURL_IMAGE" -s --max-time 8 \
         -x "$url" "$TRACE_URL" 2>/dev/null || true)"
       case "$out" in
         *warp=on*) bs="$url"; break ;;
@@ -161,9 +172,9 @@ register_here() {
     exit 3
   fi
   echo "[1/4] registering device '$DEVICE' via usque (bootstrap: $bs)"
-  docker run --rm --network "$NETWORK" \
+  "$DOCKER_BIN" run --rm --network "$NETWORK" \
     -e HTTPS_PROXY="$bs" \
-    -v "$DIR:/out" \
+    -v "$DIR:/out$VOL_LABEL" \
     "$IMAGE" usque -c /out/masque-config.json register -a -n "$DEVICE"
   [ -s "$CFG" ] || { echo "error: registration wrote no $CFG" >&2; exit 1; }
   chmod 600 "$CFG"
@@ -173,9 +184,9 @@ register_here() {
 # Tier 2a: print the registration command to run on the operator workstation.
 print_registration() {
   echo "# Run this on the workstation that will perform the registration."
-  echo "# It needs docker and a network where api.cloudflareclient.com resolves."
+  echo "# It needs $DOCKER_BIN and a network where api.cloudflareclient.com resolves."
   echo "mkdir -p wrp-reg"
-  echo "docker run --rm -v \"\$PWD/wrp-reg:/out\" $IMAGE \\"
+  echo "$DOCKER_BIN run --rm -v \"\$PWD/wrp-reg:/out$VOL_LABEL\" $IMAGE \\"
   echo "  usque -c /out/masque-config.json register -a -n $DEVICE"
   echo
   echo "# Then bring the config back (cat wrp-reg/masque-config.json), save it"

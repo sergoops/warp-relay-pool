@@ -19,6 +19,12 @@ set -u
 POOL_DIR="${POOL_DIR:-$(cd "$(dirname "$0")" && pwd)}"
 cd "$POOL_DIR" || exit 1
 
+# Container engine knobs. `DOCKER_BIN=podman COMPOSE_BIN=podman-compose` is the
+# rootless podman deployment driven by setup_podman.sh; the defaults keep the
+# docker path byte-for-byte identical.
+DOCKER_BIN="${DOCKER_BIN:-docker}"
+COMPOSE_BIN="${COMPOSE_BIN:-docker compose}"
+
 COUNT="${1:-${COUNT:-10}}"
 
 case "$COUNT" in
@@ -44,7 +50,7 @@ BASE_PORT="$(sed -n 's/^ *- BASE_PORT=\([0-9][0-9]*\)$/\1/p' docker-compose.yml 
 [ -n "$BASE_PORT" ] || BASE_PORT=3000
 
 tunnel_url() {
-  docker logs "warp-relay-tunnel-$1" 2>&1 \
+  "$DOCKER_BIN" logs "warp-relay-tunnel-$1" 2>&1 \
     | grep -oE 'https://[a-zA-Z0-9.-]+\.trycloudflare\.com' \
     | tail -n 1 || true
 }
@@ -57,11 +63,11 @@ egress_ip() {
     printf '%s' "$ip"
     return
   fi
-  # 2. In-container docker exec fallback, routed through the node's own SOCKS
+  # 2. In-container exec fallback, routed through the node's own SOCKS
   # listener: on a MASQUE (usque) node a plain curl leaves the container
   # without the tunnel and reports the host address with warp=off, so only the
   # proxy form can answer with that node's egress.
-  docker exec "warp-relay-warp-$1" curl -s -m 8 -x socks5h://127.0.0.1:1080 \
+  "$DOCKER_BIN" exec "warp-relay-warp-$1" curl -s -m 8 -x socks5h://127.0.0.1:1080 \
     https://cloudflare.com/cdn-cgi/trace 2>/dev/null \
     | sed -n 's/^ip=//p' || true
 }
@@ -221,7 +227,7 @@ if [ "$FOUND_TUNNELS" -eq 0 ]; then
     echo "(generate a mesh-mode file: INGRESS_BIND=<tailscale-ip> ./generate-compose.sh ${COUNT})"
   elif [ "$ROUTER_BIND" = "127.0.0.1" ]; then
     echo "=== Mesh-VPN direct: router bound to 127.0.0.1 (not reachable from the tailnet) ==="
-    echo "(re-run: INGRESS_BIND=${TS_IP} ./generate-compose.sh ${COUNT} && docker compose up -d)"
+    echo "(re-run: INGRESS_BIND=${TS_IP} ./generate-compose.sh ${COUNT} && ${COMPOSE_BIN} up -d)"
   elif [ "$ROUTER_BIND" = "0.0.0.0" ]; then
     echo "=== Mesh-VPN direct commands (router bound on all interfaces) ==="
     i=1
