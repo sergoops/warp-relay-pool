@@ -1,7 +1,8 @@
 #!/bin/sh
 # warp-lite entrypoint - WireGuard-only Cloudflare WARP SOCKS5 proxy.
 # Flow: auth guard -> skip-register check -> sanitize -> patch wg-quick ->
-# capture routes -> wg up -> policy routes -> egress probe (background) -> exec microsocks.
+# capture routes -> wg up -> policy routes -> handshake wait (re-register once
+# when the profile is stale) -> egress probe (background) -> exec microsocks.
 # shellcheck shell=sh
 set -eu
 
@@ -25,6 +26,10 @@ CURL_TIMEOUT="${CURL_TIMEOUT:-15}"
 # Automatic Cloudflare registration: attempts and pause between them.
 WARP_REGISTER_TRIES="${WARP_REGISTER_TRIES:-5}"
 WARP_REGISTER_DELAY="${WARP_REGISTER_DELAY:-5}"
+# A persisted profile can outlive its peer: Cloudflare drops long-idle
+# devices, wg-quick still brings the interface up, and no handshake ever
+# completes. Wait this long, then re-register once.
+WARP_HANDSHAKE_TIMEOUT="${WARP_HANDSHAKE_TIMEOUT:-30}"
 # Keep egress probe short so it never delays SOCKS readiness.
 TRACE_TIMEOUT="${TRACE_TIMEOUT:-3}"
 TRACE_CONNECT_TIMEOUT="${TRACE_CONNECT_TIMEOUT:-2}"
@@ -327,6 +332,35 @@ bring_up_wg() {
     fi
 }
 
+# Poll `wg show` until the tunnel has performed at least one handshake.
+wait_for_handshake() {
+    hs_deadline=$(( $(date +%s) + WARP_HANDSHAKE_TIMEOUT ))
+    while [ "$(date +%s)" -lt "$hs_deadline" ]; do
+        hs="$(wg show "$WG_IFACE" latest-handshakes 2>/dev/null | awk 'NR == 1 { print $2 }')"
+        case "${hs:-0}" in
+            0|'') sleep 1 ;;
+            *) return 0 ;;
+        esac
+    done
+    return 1
+}
+
+# Replace a profile that no longer handshakes. Deleting WG_CONF is what makes
+# register_warp mint a new device; the freshly registered peer is then used by
+# the same wg-quick/policy-route sequence as the first start.
+refresh_stale_profile() {
+    warn "no WireGuard handshake within ${WARP_HANDSHAKE_TIMEOUT}s; the persisted profile is stale"
+    warn "re-registering ${WG_CONF} and retrying once"
+    wg-quick down "$WG_IFACE" >/dev/null 2>&1 || ip link del "$WG_IFACE" 2>/dev/null || true
+    rm -f "$WG_CONF"
+    register_warp
+    sanitize_config
+    patch_wg_quick
+    capture_pre_warp_routes
+    bring_up_wg
+    install_policy_routes
+}
+
 # Pin the WireGuard endpoint host route via the pre-WARP gateway so tunnel
 # handshake/keepalive packets never loop into wg0 once the main-table
 # default moves onto the tunnel. Resolves the configured Endpoint host
@@ -596,6 +630,14 @@ main() {
     capture_pre_warp_routes
     bring_up_wg
     install_policy_routes
+
+    # A stale profile is invisible until the first handshake: detect it here
+    # and re-register instead of tunnelling nothing until keep-cold rotates.
+    if ! wait_for_handshake; then
+        refresh_stale_profile
+        wait_for_handshake || \
+            warn "still no handshake after re-registration; SOCKS stays up and keep-cold will retry"
+    fi
 
     # Never let the informational probe delay SOCKS listen.
     show_egress_ip &

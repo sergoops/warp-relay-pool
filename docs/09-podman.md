@@ -136,3 +136,8 @@ Check them with `systemctl --user list-timers 'warp-*'` and
   `--purge`) makes that node register a new device on the next start; Cloudflare
   may rate-limit a burst, which shows up as a restart loop with
   `failed to register device ... after 5 attempts`.
+- **A stale profile re-registers itself.** A peer kept in `warp-data-N` can stop
+  answering (Cloudflare drops long-idle devices). The node then waits
+  `WARP_HANDSHAKE_TIMEOUT` (30 s) for the first handshake, deletes the profile
+  and registers once more, so a dead peer costs one registration instead of a
+  silent `warp=off` until the next keep-cold rotation.
