@@ -59,10 +59,10 @@ Or run non-interactively with auto-detected sizing recommendations:
 ### Podman (rootless, no sudo)
 
 The same pool runs under rootless podman with no package installs and no root:
-`./setup_podman.sh` checks the host, pulls the MASQUE engine, keeps the static
-relay address and user bridge, and can install `systemd --user` timers. The
-docker path above is unchanged. Requirements, differences and the measured
-limits (the `warp-lite` engine is unusable there) live in
+`./setup_podman.sh` checks the host, builds the `warp-lite` engine (nodes
+register themselves with Cloudflare on first start), keeps the static relay
+address and user bridge, and can install `systemd --user` timers. The docker
+path above is unchanged. Requirements, differences and known limits live in
 [docs/09-podman.md](docs/09-podman.md).
 
 ```bash
