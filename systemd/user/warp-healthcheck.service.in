@@ -1,0 +1,10 @@
+[Unit]
+Description=Restart warp-relay nodes whose healthcheck latched unhealthy
+After=default.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=@POOL_DIR@
+Environment=DOCKER_BIN=podman
+Environment=COUNT=@COUNT@
+ExecStart=/bin/sh @POOL_DIR@/healthcheck.sh

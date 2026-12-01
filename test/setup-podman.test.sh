@@ -245,9 +245,10 @@ fi
 : > "$CALLS"
 registered 1
 run --systemd --force 1
-if grep -q '^systemctl --user enable --now warp-keep-cold.timer warp-logwatch.timer' "$CALLS" \
+if grep -q '^systemctl --user enable --now warp-keep-cold.timer warp-logwatch.timer warp-healthcheck.timer' "$CALLS" \
    && [ -f "$TMP/xdg/systemd/user/warp-keep-cold.timer" ] \
-   && [ -f "$TMP/xdg/systemd/user/warp-logwatch.service" ]; then
+   && [ -f "$TMP/xdg/systemd/user/warp-logwatch.service" ] \
+   && [ -f "$TMP/xdg/systemd/user/warp-healthcheck.timer" ]; then
   ok "--systemd installs and enables the user units"
 else
   ng "--systemd installs and enables the user units" "calls=$(cat "$CALLS")"
@@ -424,7 +425,8 @@ if [ -f "$unit/warp-keep-cold.timer" ] && [ -f "$unit/warp-logwatch.timer" ] \
    && grep -Fxq "Environment=KEEP_COLD_LOG=$WEIRD/logs/keep-cold.log" "$unit/warp-keep-cold.service" \
    && grep -Fxq "Environment=COUNT=1" "$unit/warp-keep-cold.service" \
    && grep -Fxq "Environment=BASE_PORT=3000" "$unit/warp-keep-cold.service" \
-   && grep -Fxq "WorkingDirectory=$WEIRD" "$unit/warp-logwatch.service"; then
+   && grep -Fxq "WorkingDirectory=$WEIRD" "$unit/warp-logwatch.service" \
+   && grep -Fxq "WorkingDirectory=$WEIRD" "$unit/warp-healthcheck.service"; then
   ok "units render POOL_DIR verbatim, even with sed metacharacters"
 else
   ng "units render POOL_DIR verbatim, even with sed metacharacters" "$(sed -n 1,12p "$unit/warp-keep-cold.service")"

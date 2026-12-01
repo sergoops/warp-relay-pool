@@ -339,7 +339,8 @@ install_units() {
   install -d "$unit_dir"
   # Escape sed replacement metacharacters: a checkout path may hold &, \ or |.
   dir_re="$(printf '%s' "$POOL_DIR" | sed -e 's/\\/\\\\/g' -e 's/&/\\&/g' -e 's/|/\\|/g')"
-  for unit in warp-keep-cold.service warp-keep-cold.timer warp-logwatch.service warp-logwatch.timer; do
+  for unit in warp-keep-cold.service warp-keep-cold.timer warp-logwatch.service warp-logwatch.timer \
+    warp-healthcheck.service warp-healthcheck.timer; do
     sed -e "s|@POOL_DIR@|$dir_re|g" \
         -e "s|@COUNT@|$COUNT|g" \
         -e "s|@BASE_PORT@|$BASE_PORT|g" \
@@ -354,7 +355,7 @@ install_units() {
     systemctl --user enable warp-relay-restart.service
   fi
   systemctl --user daemon-reload
-  systemctl --user enable --now warp-keep-cold.timer warp-logwatch.timer
+  systemctl --user enable --now warp-keep-cold.timer warp-logwatch.timer warp-healthcheck.timer
   say "==> systemd --user units enabled (timers + restart-on-boot)"
   if [ "$(loginctl show-user "$(id -un)" -p Linger 2>/dev/null | sed 's/^Linger=//')" != yes ]; then
     say "    linger is off: run 'loginctl enable-linger $(id -un)' to start the pool at boot"

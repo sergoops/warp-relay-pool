@@ -96,11 +96,16 @@ one is missing.
 
 ## systemd --user
 
-`--systemd` installs keep-cold and logwatch as user timers, plus boot start:
+`--systemd` installs keep-cold, logwatch and the health sampler as user timers,
+plus boot start:
 
 - `warp-keep-cold.timer` / `warp-logwatch.timer` — same cadence as the system
   units (`OnCalendar=*:0/5` and `*:0/2`), `DOCKER_BIN=podman`,
   `JOURNAL_FLAG=--user-unit`.
+- `warp-healthcheck.timer` — runs `healthcheck.sh` every minute and restarts a
+  node whose container health latched `unhealthy`. Podman never acts on a bad
+  health verdict, so without this timer a node whose peer vanished stays
+  `running` (and blackholed) until the next keep-cold sweep.
 - `warp-relay-restart.service` — `podman start --all --filter
   restart-policy=always`, enabled at `default.target`; upstream
   `podman-restart.service` is used when the distribution already ships it.
