@@ -26,6 +26,11 @@ CURL_TIMEOUT="${CURL_TIMEOUT:-15}"
 # Automatic Cloudflare registration: attempts and pause between them.
 WARP_REGISTER_TRIES="${WARP_REGISTER_TRIES:-5}"
 WARP_REGISTER_DELAY="${WARP_REGISTER_DELAY:-5}"
+# Back off exponentially between attempts and pause before giving up: exit ->
+# `restart: always` would otherwise re-register every few seconds and collect
+# Cloudflare rate limits.
+WARP_REGISTER_BACKOFF_MAX="${WARP_REGISTER_BACKOFF_MAX:-120}"
+WARP_REGISTER_GIVEUP_SLEEP="${WARP_REGISTER_GIVEUP_SLEEP:-60}"
 # A persisted profile can outlive its peer: Cloudflare drops long-idle
 # devices, wg-quick still brings the interface up, and no handshake ever
 # completes. Wait this long, then re-register once.
@@ -140,21 +145,31 @@ register_warp() {
     reg_payload="{\"key\":\"${pub_key}\",\"install_id\":\"\",\"tos\":\"${ts}\",\"type\":\"Android\",\"model\":\"PC\",\"locale\":\"en_US\"}"
 
     reg_tries=0
+    reg_delay="$WARP_REGISTER_DELAY"
     reg_res=""
     while [ "$reg_tries" -lt "$WARP_REGISTER_TRIES" ]; do
         reg_tries=$((reg_tries + 1))
-        reg_res="$(curl -fsSL -m 15 -X POST "https://api.cloudflareclient.com/v0a884/reg" \
+        reg_res="$(curl -fsSL -m 15 -X POST "$CLOUDFLARE_API_URL" \
             -H "User-Agent: okhttp/3.12.1" \
             -H "Content-Type: application/json" \
             -d "$reg_payload" 2>/dev/null || true)"
         if [ -n "$reg_res" ] && printf '%s' "$reg_res" | grep -q '"id":'; then
             break
         fi
-        warn "Cloudflare API registration attempt ${reg_tries}/${WARP_REGISTER_TRIES} failed (likely rate-limited), retrying in ${WARP_REGISTER_DELAY}s..."
-        sleep "$WARP_REGISTER_DELAY"
+        if [ "$reg_tries" -lt "$WARP_REGISTER_TRIES" ]; then
+            warn "Cloudflare API registration attempt ${reg_tries}/${WARP_REGISTER_TRIES} failed (likely rate-limited), retrying in ${reg_delay}s..."
+            sleep "$reg_delay"
+            reg_delay=$((reg_delay * 2))
+            if [ "$reg_delay" -gt "$WARP_REGISTER_BACKOFF_MAX" ]; then
+                reg_delay="$WARP_REGISTER_BACKOFF_MAX"
+            fi
+        fi
     done
-    [ -n "$reg_res" ] && printf '%s' "$reg_res" | grep -q '"id":' || \
+    if [ -z "$reg_res" ] || ! printf '%s' "$reg_res" | grep -q '"id":'; then
+        warn "giving up on registration for now; pausing ${WARP_REGISTER_GIVEUP_SLEEP}s before exit"
+        sleep "$WARP_REGISTER_GIVEUP_SLEEP"
         die "failed to register device with Cloudflare API after ${WARP_REGISTER_TRIES} attempts; check egress to api.cloudflareclient.com or raise WARP_REGISTER_TRIES"
+    fi
 
     account_id="$(printf '%s' "$reg_res" | grep -o '"id":"[^"]*"' | head -n 1 | cut -d'"' -f4)"
     token="$(printf '%s' "$reg_res" | grep -o '"token":"[^"]*"' | head -n 1 | cut -d'"' -f4)"
