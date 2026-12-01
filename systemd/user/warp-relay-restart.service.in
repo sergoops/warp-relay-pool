@@ -1,0 +1,13 @@
+[Unit]
+Description=Start warp-relay containers with restart-policy=always (rootless podman)
+After=default.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/env podman start --all --filter restart-policy=always
+ExecStop=/usr/bin/env podman stop --all --filter restart-policy=always
+
+[Install]
+WantedBy=default.target

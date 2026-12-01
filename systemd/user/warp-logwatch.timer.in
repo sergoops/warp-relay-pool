@@ -1,0 +1,11 @@
+[Unit]
+Description=Run the error log watcher every 2 minutes
+
+[Timer]
+OnBootSec=1min
+OnCalendar=*:0/2
+AccuracySec=30s
+Unit=warp-logwatch.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,13 @@
+[Unit]
+Description=warp-relay-pool keep-cold sweep (rootless podman)
+After=default.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=@POOL_DIR@
+Environment=DOCKER_BIN=podman
+Environment=KEEP_COLD_LOG=@POOL_DIR@/logs/keep-cold.log
+Environment=COUNT=@COUNT@
+Environment=BASE_PORT=@BASE_PORT@
+ExecStart=/usr/bin/flock -n -E 0 %t/warp-keep-cold.lock /usr/bin/node @POOL_DIR@/keep-cold.mjs --sweep
+TimeoutStartSec=3600

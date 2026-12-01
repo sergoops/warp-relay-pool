@@ -1,0 +1,11 @@
+[Unit]
+Description=warp-relay-pool error log watcher (rootless podman)
+After=default.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=@POOL_DIR@
+Environment=DOCKER_BIN=podman
+Environment=JOURNAL_FLAG=--user-unit
+Environment=COUNT=@COUNT@
+ExecStart=/bin/sh @POOL_DIR@/logwatch.sh
