@@ -216,17 +216,18 @@ mem_limits() {
 }
 
 get_endpoint_for_index() {
-  case "$(( ($1 - 1) % 10 ))" in
+  # Rotates through Cloudflare WARP edges. Two edges in the original list
+  # (162.159.193.1 and 162.159.193.2) do not answer WireGuard handshakes
+  # from this host, so they are excluded; 8 working edges remain.
+  case "$(( ($1 - 1) % 8 ))" in
     0) echo "162.159.192.1:2408" ;;
-    1) echo "162.159.193.1:2408" ;;
-    2) echo "162.159.195.1:2408" ;;
-    3) echo "188.114.96.1:2408" ;;
-    4) echo "188.114.97.1:2408" ;;
-    5) echo "188.114.98.1:2408" ;;
-    6) echo "188.114.99.1:2408" ;;
-    7) echo "162.159.192.2:2408" ;;
-    8) echo "162.159.193.2:2408" ;;
-    9) echo "162.159.195.2:2408" ;;
+    1) echo "162.159.195.1:2408" ;;
+    2) echo "188.114.96.1:2408" ;;
+    3) echo "188.114.97.1:2408" ;;
+    4) echo "188.114.98.1:2408" ;;
+    5) echo "188.114.99.1:2408" ;;
+    6) echo "162.159.192.2:2408" ;;
+    7) echo "162.159.195.2:2408" ;;
   esac
 }
 
