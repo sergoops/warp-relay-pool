@@ -796,6 +796,46 @@ function readSignals() {
  return list.filter((s) => s && Number.isInteger(s.relay) && s.relay >= 1 && s.relay <= COUNT);
 }
 
+// ── Cloudflare reachability ─────────────────────────────────────────
+// A dead uplink and a dead peer look identical from inside a node: no
+// handshake, no fresh egress. Re-registering into an offline uplink only
+// burns devices and the pool-wide registration ceiling, so tier 2 is gated on
+// an answer from the registration API. Any HTTP code counts; only a transport
+// failure means unreachable. KEEP_COLD_API_PROBE=0 skips the probe.
+const CLOUDFLARE_API_URL =
+ process.env.CLOUDFLARE_API_URL || "https://api.cloudflareclient.com/v0a884/reg";
+let cloudflareReachableCache = null;
+let cloudflareReachableAt = 0;
+const CLOUDFLARE_PROBE_TTL_MS = 30_000;
+
+async function cloudflareReachable() {
+ if (process.env.KEEP_COLD_API_PROBE === "0") return true;
+ const fresh = now() - cloudflareReachableAt < CLOUDFLARE_PROBE_TTL_MS;
+ if (fresh && cloudflareReachableCache !== null) return cloudflareReachableCache;
+ let code = "";
+ try {
+  const { stdout } = await execFileAsync(
+   "curl",
+   ["-s", "-o", "/dev/null", "-m", "5", "-w", "%{http_code}", CLOUDFLARE_API_URL],
+   { encoding: "utf8", timeout: 10_000 },
+  );
+  code = stdout.trim();
+ } catch (err) {
+  // A missing curl is the only case where the probe cannot judge the uplink:
+  // keep the old behaviour. A failed curl is a transport failure — treat it
+  // as unreachable, exactly like the `000` it printed.
+  if (err?.code === "ENOENT") {
+   cloudflareReachableAt = now();
+   cloudflareReachableCache = true;
+   return true;
+  }
+  code = String(err?.stdout ?? "").trim();
+ }
+ cloudflareReachableAt = now();
+ cloudflareReachableCache = code !== "" && code !== "000";
+ return cloudflareReachableCache;
+}
+
 // ── Docker helpers ──────────────────────────────────────────────────
 function containerName(index) {
  return `${CONTAINER_PREFIX}${index}`;
@@ -1103,11 +1143,17 @@ async function freshIpSweep() {
  const throttledRelays = [];
  const failedRotations = [];
 
+ const apiUp = await cloudflareReachable();
  for (let index = 1; index <= COUNT; index++) {
   const oldIp = initialIps.get(index);
   const container = containerName(index);
   const at = await enqueueRestart(async () => {
    const started = now();
+   if (rekeyable.get(index) && !apiUp) {
+    log(`#${index} full reset (t2) needs a registration but the Cloudflare API is unreachable — plain restart, profile kept`);
+    await docker(["restart", container], 60_000);
+    return started;
+   }
    if (!rekeyable.get(index)) {
     log(`#${index} full reset (t2) — MASQUE node, plain restart of ${container} (registration kept)`);
     await docker(["restart", container], 60_000);
@@ -1274,6 +1320,10 @@ async function resetRelayUntilClean(index, models, state) {
    log(`[ceiling] pool-wide registration ceiling reached (${MAX_POOL_REGISTRATIONS_PER_HOUR}/hour) — #${index} stays on soft restarts`);
    tier = 1;
   }
+  if (tier === 2 && !(await cloudflareReachable())) {
+   log(`#${index} Cloudflare API unreachable — keeping the profile and staying on a soft restart`);
+   tier = 1;
+  }
 
   let at = await rotateContainer(index, tier, attempt);
   let newIp = await waitForFreshIp(index, oldIp);
@@ -1287,6 +1337,8 @@ async function resetRelayUntilClean(index, models, state) {
     log(`[ceiling] pool-wide registration ceiling reached (${MAX_POOL_REGISTRATIONS_PER_HOUR}/hour) — #${index} cannot escalate to a full reset`);
    } else if (!tier2Allowed(index)) {
     log(`#${index} tier-2 budget for this relay is spent — cannot escalate this round`);
+   } else if (!(await cloudflareReachable())) {
+    log(`#${index} Cloudflare API unreachable — cannot re-register; keeping the profile`);
    } else {
     log(`#${index} soft restart kept the same egress — escalating to a full reset (t2)`);
     tier = 2;
@@ -1568,6 +1620,10 @@ async function resetUntilClean() {
     log(`[ceiling] Pool-wide registration ceiling reached (${MAX_POOL_REGISTRATIONS_PER_HOUR}/hour) — #${index} stays on soft restarts this round`);
     tier = 1;
    }
+   if (tier === 2 && !(await cloudflareReachable())) {
+    log(`#${index} Cloudflare API unreachable — keeping the profile and staying on a soft restart`);
+    tier = 1;
+   }
 
    let at = await rotateContainer(index, tier, attempt);
    let newIp = await waitForFreshIp(index, oldIp);
@@ -1578,6 +1634,8 @@ async function resetUntilClean() {
    if (!newIp && tier === 1 && rekeyable.get(index)) {
     if (poolRegistrationsWithinHour(state, now()).length >= MAX_POOL_REGISTRATIONS_PER_HOUR) {
      log(`[ceiling] Pool-wide registration ceiling reached (${MAX_POOL_REGISTRATIONS_PER_HOUR}/hour) — #${index} cannot escalate to a full reset this round`);
+    } else if (!(await cloudflareReachable())) {
+     log(`#${index} Cloudflare API unreachable — cannot re-register; keeping the profile`);
     } else {
      log(`#${index} soft restart kept the same egress — escalating to a full reset (t2)`);
      tier = 2;
@@ -1753,6 +1811,10 @@ async function runRotation(job, state, dirty) {
    try {
     await docker(["exec", container, "test", "-f", "/etc/wireguard/wg0.conf"], 30_000);
    } catch {
+    rekeyable = false;
+   }
+   if (rekeyable && !(await cloudflareReachable())) {
+    log(`#${job.index} Cloudflare API unreachable — falling back to a plain restart (profile kept)`);
     rekeyable = false;
    }
    if (!rekeyable) {

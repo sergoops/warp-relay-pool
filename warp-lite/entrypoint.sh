@@ -30,6 +30,11 @@ WARP_REGISTER_DELAY="${WARP_REGISTER_DELAY:-5}"
 # devices, wg-quick still brings the interface up, and no handshake ever
 # completes. Wait this long, then re-register once.
 WARP_HANDSHAKE_TIMEOUT="${WARP_HANDSHAKE_TIMEOUT:-30}"
+# A dead uplink shows the same symptom as a dead peer. Probe the registration
+# API before spending a registration: without connectivity the profile is kept
+# and the next start (or keep-cold) retries.
+WARP_API_PROBE_TIMEOUT="${WARP_API_PROBE_TIMEOUT:-5}"
+CLOUDFLARE_API_URL="${CLOUDFLARE_API_URL:-https://api.cloudflareclient.com/v0a884/reg}"
 # Keep egress probe short so it never delays SOCKS readiness.
 TRACE_TIMEOUT="${TRACE_TIMEOUT:-3}"
 TRACE_CONNECT_TIMEOUT="${TRACE_CONNECT_TIMEOUT:-2}"
@@ -345,6 +350,17 @@ wait_for_handshake() {
     return 1
 }
 
+# Any HTTP answer (even 404/405 on a POST-only endpoint) proves the uplink and
+# DNS work; only a transport failure means the API is out of reach.
+api_reachable() {
+    api_code="$(curl -s -o /dev/null -m "$WARP_API_PROBE_TIMEOUT" -w '%{http_code}' \
+        "$CLOUDFLARE_API_URL" 2>/dev/null || true)"
+    case "$api_code" in
+        ''|000) return 1 ;;
+        *) return 0 ;;
+    esac
+}
+
 # Replace a profile that no longer handshakes. Deleting WG_CONF is what makes
 # register_warp mint a new device; the freshly registered peer is then used by
 # the same wg-quick/policy-route sequence as the first start.
@@ -634,9 +650,18 @@ main() {
     # A stale profile is invisible until the first handshake: detect it here
     # and re-register instead of tunnelling nothing until keep-cold rotates.
     if ! wait_for_handshake; then
-        refresh_stale_profile
-        wait_for_handshake || \
-            warn "still no handshake after re-registration; SOCKS stays up and keep-cold will retry"
+        # The probe must not run through the tunnel that is not working: take
+        # the interface down first, then decide what to do.
+        wg-quick down "$WG_IFACE" >/dev/null 2>&1 || ip link del "$WG_IFACE" 2>/dev/null || true
+        if api_reachable; then
+            refresh_stale_profile
+            wait_for_handshake || \
+                warn "still no handshake after re-registration; SOCKS stays up and keep-cold will retry"
+        else
+            warn "no handshake and ${CLOUDFLARE_API_URL} is unreachable; keeping the profile for the next start"
+            bring_up_wg
+            install_policy_routes
+        fi
     fi
 
     # Never let the informational probe delay SOCKS listen.

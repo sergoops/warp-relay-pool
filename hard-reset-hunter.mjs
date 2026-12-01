@@ -7,6 +7,8 @@ const COUNT = parseInt(process.env.COUNT || '5', 10);
 const DOCKER_BIN = process.env.DOCKER_BIN || 'docker';
 const TARGET_MODEL = process.env.TARGET_MODEL || 'deepseek-v4.1-flash-free';
 const MAX_ATTEMPTS = parseInt(process.env.MAX_ATTEMPTS || '25', 10);
+const CLOUDFLARE_API_URL =
+ process.env.CLOUDFLARE_API_URL || 'https://api.cloudflareclient.com/v0a884/reg';
 
 const tools = ['bash', 'glob', 'grep', 'read', 'edit', 'write'].map((name) => ({
   type: 'function',
@@ -80,7 +82,30 @@ async function getTrace(index) {
   }
 }
 
+// A dead uplink looks exactly like a dead peer: no handshake, no fresh egress.
+// Deleting the profile while the API is out of reach only burns registrations
+// and restarts, so the reset waits for connectivity instead.
+async function cloudflareReachable() {
+  try {
+    const { stdout } = await execAsync('curl', [
+      '-s', '-o', '/dev/null', '-m', '5', '-w', '%{http_code}', CLOUDFLARE_API_URL,
+    ]);
+    const code = stdout.trim();
+    return code !== '' && code !== '000';
+  } catch (err) {
+    // Only a missing curl means "cannot judge"; a failed probe is transport
+    // failure and must not burn a registration.
+    if (err && err.code === 'ENOENT') return true;
+    const code = String((err && err.stdout) || '').trim();
+    return code !== '' && code !== '000';
+  }
+}
+
 async function hardResetRelay(index) {
+  if (!(await cloudflareReachable())) {
+    console.log(`#${index}: Cloudflare API unreachable — keeping the profile`);
+    return null;
+  }
   const cname = `warp-relay-warp-${index}`;
   await execAsync(DOCKER_BIN, ['exec', cname, 'rm', '-f', '/etc/wireguard/wg0.conf']);
   await execAsync(DOCKER_BIN, ['restart', cname]);

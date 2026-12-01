@@ -141,6 +141,11 @@ Check them with `systemctl --user list-timers 'warp-*'` and
   `--purge`) makes that node register a new device on the next start; Cloudflare
   may rate-limit a burst, which shows up as a restart loop with
   `failed to register device ... after 5 attempts`.
+- **An offline uplink never burns a registration.** A dead uplink looks exactly
+  like a dead peer: no handshake, no fresh egress. Before deleting a profile the
+  entrypoint, `hard-reset-hunter.mjs` and keep-cold's tier 2 all probe the
+  registration API; when it is out of reach the profile survives and the next
+  start retries. `KEEP_COLD_API_PROBE=0` disables keep-cold's probe.
 - **A stale profile re-registers itself.** A peer kept in `warp-data-N` can stop
   answering (Cloudflare drops long-idle devices). The node then waits
   `WARP_HANDSHAKE_TIMEOUT` (30 s) for the first handshake, deletes the profile

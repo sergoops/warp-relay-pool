@@ -25,7 +25,7 @@ const PORT_MAX = 26999;
 const PORT_BLOCK = 32;
 // Behaviour scenarios that bind relays: keep this in step with the tests below
 // so the random start always leaves room for every block.
-const SCENARIO_BLOCKS = 45;
+const SCENARIO_BLOCKS = 60;
 let nextBlock = PORT_MIN
  + Math.floor(Math.random() * Math.max(1, PORT_MAX - PORT_MIN + 1 - PORT_BLOCK * SCENARIO_BLOCKS));
 
@@ -87,6 +87,13 @@ if (args[0] === "restart") {
 }
 `,
  );
+ // Host-side `curl` is only used by keep-cold's Cloudflare reachability
+ // probe; the shim keeps the suite offline and lets a test force "no uplink".
+ const binDir = path.join(dir, "bin");
+ fs.mkdirSync(binDir, { recursive: true });
+ const fakeCurl = path.join(binDir, "curl");
+ fs.writeFileSync(fakeCurl, `#!/bin/sh\nprintf '%s' "\${FAKE_CURL_CODE:-200}"\n[ "\${FAKE_CURL_CODE:-200}" = 000 ] && exit 7\nexit 0\n`);
+ fs.chmodSync(fakeCurl, 0o755);
  const throttles = new Map();
  for (let i = 1; i <= count; i++) throttles.set(i, new Map());
  for (const [relay, models] of Object.entries(throttle)) {
@@ -102,6 +109,7 @@ if (args[0] === "restart") {
   blacklistFile: path.join(dir, "blacklist.json"),
   dockerLog: path.join(dir, "docker.log"),
   fakeDocker,
+  binDir,
   throttles,
  };
 }
@@ -172,6 +180,7 @@ function baseEnv(sc) {
   DOCKER_BIN: process.execPath,
   DOCKER_PREFIX_ARGS: sc.fakeDocker,
   FAKE_DOCKER_LOG: sc.dockerLog,
+  PATH: `${sc.binDir}${path.delimiter}${process.env.PATH}`,
  };
 }
 
@@ -784,6 +793,27 @@ test("--reset-until-clean escalates to a full reset when the soft restart cannot
  assert.match(r.stdout, /kept the same egress — escalating to a full reset/);
 });
 
+test("--reset-until-clean keeps the profile when the Cloudflare API is unreachable", async () => {
+ const sc = newScenario({ count: 2, throttle: { 2: { "model-a": { status: 429 } } } });
+ await startRelays(sc);
+ const r = await runOnce(
+  sc,
+  {
+   ROTATE_SPACING_MS: "0",
+   READY_TIMEOUT_MS: "4000",
+   MAX_RESET_ATTEMPTS: "1",
+   FAKE_DOCKER_STICKY_RESTARTS: "1",
+   FAKE_CURL_CODE: "000",
+   TARGET_MODEL: "model-a",
+  },
+  ["--reset-until-clean"],
+ );
+ assert.equal(r.code, 1, r.stdout + r.stderr);
+ const lines = dockerLines(sc);
+ assert.equal(lines.filter((l) => l.includes("rm -f /etc/wireguard/wg0.conf")).length, 0, "no profile deleted while the uplink is down");
+ assert.match(r.stdout, /Cloudflare API unreachable/);
+});
+
 test("--reset-until-clean rejects a new address inside the same throttled /64 and escalates", async () => {
  const sc = newScenario({ count: 2, throttle: { 2: { "model-a": { status: 429 } } } });
  await startRelays(sc);
@@ -1274,6 +1304,54 @@ test("--sweep exits 1 when clean count is below floor", async () => {
  );
  assert.equal(r.code, 1, r.stdout + r.stderr);
  assert.match(r.stdout, /pool is degraded/);
+});
+
+test("--sweep falls back to a plain restart when the Cloudflare API is unreachable", async () => {
+ const sc = newScenario({ count: 2, throttle: { 2: { "model-a": { status: 429 } } } });
+ await startRelays(sc);
+ const relays = {};
+ for (let i = 1; i <= sc.count; i++) {
+  relays[String(i)] = {
+   ...entry({ lastProbe: Date.now() - 900_000, lastClean: Date.now() - 900_000 }),
+   consecutiveFailures: 2,
+  };
+ }
+ writeStateFile(sc, relays, 0);
+ const r = await runOnce(
+  sc,
+  { ROTATE_SPACING_MS: "0", FAKE_CURL_CODE: "000", MIN_CLEAN_COUNT: "1" },
+  ["--sweep"],
+ );
+ const lines = dockerLines(sc);
+ assert.equal(
+  lines.filter((l) => l.includes("rm -f /etc/wireguard/wg0.conf")).length,
+  0,
+  "no profile deleted while the uplink is down: " + r.stdout,
+ );
+ assert.match(r.stdout, /Cloudflare API unreachable/);
+});
+
+test("--reset-until-clean re-registers when KEEP_COLD_API_PROBE=0", async () => {
+ const sc = newScenario({ count: 2, throttle: { 2: { "model-a": { status: 429 } } } });
+ await startRelays(sc);
+ const r = await runOnce(
+  sc,
+  {
+   ROTATE_SPACING_MS: "0",
+   READY_TIMEOUT_MS: "4000",
+   MAX_RESET_ATTEMPTS: "1",
+   FAKE_DOCKER_STICKY_RESTARTS: "1",
+   FAKE_CURL_CODE: "000",
+   TARGET_MODEL: "model-a",
+   KEEP_COLD_API_PROBE: "0",
+  },
+  ["--reset-until-clean"],
+ );
+ const lines = dockerLines(sc);
+ assert.ok(
+  lines.some((l) => l.includes("rm -f /etc/wireguard/wg0.conf")),
+  "probe disabled: the full reset proceeds",
+ );
 });
 
 test("--sweep escalates to tier-2 when soft restart cannot move the /64", async () => {
